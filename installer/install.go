@@ -278,6 +278,11 @@ func buildTasks() (tasks []task, envs []string) {
 		envs = append(envs, "IDO_PERMISSION_MANAGER_CLUSTER_ADDRESS="+permissionManagerConfig.clusterAddress)
 	}
 
+	if installK8sTunnelServer {
+		tasks = append(tasks, task{name: "Install K8s Tunnel Server",
+			command: "chmod +x packages/k8s-tunnel-server/install.sh; packages/k8s-tunnel-server/install.sh"})
+	}
+
 	tasks = append(tasks, task{name: "Final Check",
 		command: "chmod +x packages/final-check.sh; packages/final-check.sh"})
 

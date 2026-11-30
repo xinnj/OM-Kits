@@ -1,0 +1,30 @@
+## Values for k8s-tunnel-server, rendered by install.sh with envsubst.
+## Only installer-controlled keys are overridden here; the chart's own
+## values.yaml stays the source of truth for the image tag, restrictTo,
+## basic-auth defaults, resources and timeouts.
+##
+## Do NOT set pathPrefix or basicAuth.password: the chart generates them on
+## first install and preserves them on every later upgrade by reading its
+## Secrets from the cluster. Pinning them changes the published path/password.
+
+image:
+  # The chart has no image.registry key, so the mirror prefix belongs here.
+  repository: ${IDO_GHCR_CONTAINER_MIRROR}/erebe/wstunnel
+
+ingress:
+  # REQUIRED by the chart: it fails to render when this is empty. The
+  # installer rejects an IP cluster host because an Ingress host must be a
+  # DNS name.
+  host: "${IDO_INGRESS_HOSTNAME}"
+
+  tls:
+    # Unquoted boolean: the string "false" is truthy in the chart's {{ if }}.
+    enabled: ${IDO_TLS_ENABLED}
+    # Empty means no secretName; ingress-nginx serves its default certificate.
+    secretName: ${IDO_TLS_SECRET}
+
+  forceSSLRedirect: ${IDO_FORCE_SSL_REDIRECT}
+
+  annotations:
+    # Same convention as the Prometheus and Logging ingresses.
+    kubernetes.io/tls-acme: "${IDO_TLS_ACME}"

@@ -65,6 +65,7 @@ func resetStateGlobals() {
 		clusterName:    "sentinel-cluster",
 		clusterAddress: "https://sentinel-api:6443",
 	}
+	installK8sTunnelServer = true
 	enableMirror = true
 	useOneMirror = true
 	oneMirror = "sentinel.mirror.example.com"

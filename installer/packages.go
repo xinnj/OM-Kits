@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"net"
 	"strconv"
 	"strings"
 
@@ -167,6 +168,7 @@ var installNfsProvisioner = false
 var installPrometheus = false
 var installLogging = false
 var installPermissionManager = false
+var installK8sTunnelServer = false
 
 var localPathProvisionerPath = "/data/local-path-provisioner"
 
@@ -208,7 +210,7 @@ var permissionManagerConfig = PermissionManagerConfig{
 }
 
 var storageClasses []string
-var packages = []string{"Local-Path Provisioner", "NFS Provisioner", "Prometheus", "Logging", "Permission Manager"}
+var packages = []string{"Local-Path Provisioner", "NFS Provisioner", "Prometheus", "Logging", "Permission Manager", "K8s Tunnel Server"}
 var listPackages = tview.NewList()
 var formPackage = tview.NewForm()
 var adapterStateLoaded bool
@@ -268,6 +270,11 @@ func initFlexPackages() {
 				showErrorModal(err.Error())
 				return
 			}
+		}
+
+		if installK8sTunnelServer && net.ParseIP(basicInfo.host) != nil {
+			showErrorModal("K8s Tunnel Server requires a DNS cluster hostname, but Cluster DNS or IP is the IP address " + basicInfo.host + ".")
+			return
 		}
 
 		initFlexMirror()
@@ -575,6 +582,14 @@ func selectPackage(index int, mainText string) {
 				0, nil, func(text string) {
 					permissionManagerConfig.clusterAddress = text
 				})
+		}
+	case "K8s Tunnel Server":
+		formPackage.AddCheckbox("Install K8s Tunnel Server: ", installK8sTunnelServer, func(checked bool) {
+			installK8sTunnelServer = checked
+			selectPackage(index, mainText)
+		})
+		if installK8sTunnelServer {
+			listPackages.SetItemText(index, mainText, "Will install")
 		}
 	}
 }
