@@ -49,16 +49,14 @@ func resetStateGlobals() {
 	}
 	installLogging = true
 	loggingConfig = LoggingConfig{
-		collectNamespaces: "sentinel-ns-a,sentinel-ns-b",
-		storageClass:      "sentinel-log-sc",
-		esStorageSizeGi:   41,
-		esDeleteAgeDay:    42,
-		esColdAgeDay:      43,
-		esWarmAgeDay:      44,
-		nodeAffinity:      false,
-		errorLogAlert:     true,
-		enableMonitoring:  true,
-		resourcesPreset:   "sentinel-preset",
+		collectNamespaces:            "sentinel-ns-a,sentinel-ns-b",
+		storageClass:                 "sentinel-log-sc",
+		storageSizeGi:                41,
+		retentionDays:                42,
+		retentionMaxDiskUsagePercent: 43,
+		nodeAffinity:                 false,
+		errorLogAlert:                true,
+		enableMonitoring:             true,
 	}
 	installPermissionManager = true
 	permissionManagerConfig = PermissionManagerConfig{
@@ -339,16 +337,14 @@ func TestApplyStateJSONRestoresPackages(t *testing.T) {
 		t.Error("installLogging = true, want unchecked on a new run")
 	}
 	if loggingConfig != (LoggingConfig{
-		collectNamespaces: "sentinel-ns-a,sentinel-ns-b",
-		storageClass:      "sentinel-log-sc",
-		esStorageSizeGi:   41,
-		esDeleteAgeDay:    42,
-		esColdAgeDay:      43,
-		esWarmAgeDay:      44,
-		nodeAffinity:      false,
-		errorLogAlert:     true,
-		enableMonitoring:  true,
-		resourcesPreset:   "sentinel-preset",
+		collectNamespaces:            "sentinel-ns-a,sentinel-ns-b",
+		storageClass:                 "sentinel-log-sc",
+		storageSizeGi:                41,
+		retentionDays:                42,
+		retentionMaxDiskUsagePercent: 43,
+		nodeAffinity:                 false,
+		errorLogAlert:                true,
+		enableMonitoring:             true,
 	}) {
 		t.Errorf("logging config = %+v, want sentinel values", loggingConfig)
 	}
@@ -373,7 +369,7 @@ func TestApplyStateJSONIgnoresInstallSelection(t *testing.T) {
 		`"localPathProvisioner":{"install":true,"path":"/legacy-path"},` +
 		`"nfsProvisioner":{"install":true,"server":"legacy-nfs"},` +
 		`"prometheus":{"install":true,"storageClass":"legacy-sc"},` +
-		`"logging":{"install":true,"resourcesPreset":"large"},` +
+		`"logging":{"install":true,"esStorageSizeGi":47},` +
 		`"permissionManager":{"install":true,"clusterName":"legacy-cluster"}}}`)
 
 	installLocalPathProvisioner = false
@@ -393,11 +389,11 @@ func TestApplyStateJSONIgnoresInstallSelection(t *testing.T) {
 	if localPathProvisionerPath != "/legacy-path" ||
 		nfsProvisionerConfig.server != "legacy-nfs" ||
 		prometheusConfig.storageClass != "legacy-sc" ||
-		loggingConfig.resourcesPreset != "large" ||
+		loggingConfig.storageSizeGi != 47 ||
 		permissionManagerConfig.clusterName != "legacy-cluster" {
-		t.Errorf("package fields were not restored: path=%q nfs=%q promSC=%q preset=%q cluster=%q",
+		t.Errorf("package fields were not restored: path=%q nfs=%q promSC=%q logSize=%d cluster=%q",
 			localPathProvisionerPath, nfsProvisionerConfig.server, prometheusConfig.storageClass,
-			loggingConfig.resourcesPreset, permissionManagerConfig.clusterName)
+			loggingConfig.storageSizeGi, permissionManagerConfig.clusterName)
 	}
 }
 
@@ -462,8 +458,8 @@ func TestStateRetainsUnselectedPackageSettings(t *testing.T) {
 	if prometheusConfig.storageClass != "sentinel-prom-sc" {
 		t.Errorf("Prometheus storage class = %q, want sentinel value", prometheusConfig.storageClass)
 	}
-	if loggingConfig.resourcesPreset != "sentinel-preset" {
-		t.Errorf("Logging resources preset = %q, want sentinel value", loggingConfig.resourcesPreset)
+	if loggingConfig.retentionDays != 42 {
+		t.Errorf("Logging retention days = %d, want sentinel value", loggingConfig.retentionDays)
 	}
 	if permissionManagerConfig.clusterName != "sentinel-cluster" {
 		t.Errorf("Permission Manager cluster = %q, want sentinel value", permissionManagerConfig.clusterName)
@@ -488,11 +484,32 @@ func TestApplyStateJSONPartialKeepsDefaults(t *testing.T) {
 	if basicInfo.timezone != "Sentinel/Timezone" {
 		t.Errorf("timezone = %q, want existing value %q", basicInfo.timezone, "Sentinel/Timezone")
 	}
-	if loggingConfig.esStorageSizeGi != 41 {
-		t.Errorf("esStorageSizeGi = %d, want existing value 41", loggingConfig.esStorageSizeGi)
+	if loggingConfig.storageSizeGi != 41 {
+		t.Errorf("storageSizeGi = %d, want existing value 41", loggingConfig.storageSizeGi)
 	}
 	if oneMirror != "sentinel.mirror.example.com" {
 		t.Errorf("oneMirror = %q, want existing value %q", oneMirror, "sentinel.mirror.example.com")
+	}
+}
+
+func TestApplyStateJSONRestoresLegacyLoggingFields(t *testing.T) {
+	resetStateGlobals()
+	t.Cleanup(resetStateGlobals)
+
+	// State written while Elasticsearch was the log store uses these keys.
+	payload := []byte(`{"packages":{"logging":{"esStorageSizeGi":60,"esDeleteAgeDay":180}}}`)
+	if err := applyStateJSON(payload); err != nil {
+		t.Fatalf("applyStateJSON() returned error: %v", err)
+	}
+
+	if loggingConfig.storageSizeGi != 60 {
+		t.Errorf("storageSizeGi = %d, want 60", loggingConfig.storageSizeGi)
+	}
+	if loggingConfig.retentionDays != 180 {
+		t.Errorf("retentionDays = %d, want 180", loggingConfig.retentionDays)
+	}
+	if loggingConfig.retentionMaxDiskUsagePercent != 43 {
+		t.Errorf("retentionMaxDiskUsagePercent = %d, want existing value 43", loggingConfig.retentionMaxDiskUsagePercent)
 	}
 }
 

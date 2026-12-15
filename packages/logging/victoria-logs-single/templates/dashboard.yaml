@@ -1,0 +1,59 @@
+{{- if .Values.dashboards.enabled }}
+
+{{- /*
+Create custom template context
+*/}}
+{{- $ctx := dict "helm" . "appKey" "server" "kindOverride" "vlsingle" -}}
+
+{{- /*
+Loop through all dashboard files
+*/}}
+{{- range $dashboardFile, $_ := .Files.Glob  "files/dashboards/**.yaml" -}}
+
+{{- /*
+Get dashboard name
+*/}}
+{{- $dashboardBase := base $dashboardFile }}
+{{- $dashboardName := (trimSuffix (ext $dashboardBase) $dashboardBase) -}}
+
+{{- /*
+Get dashboard data from file
+*/}}
+{{- $dashboardData := fromYaml (tpl ($.Files.Get $dashboardFile) $ctx) -}}
+
+{{- if or (not (hasKey $dashboardData "condition")) $dashboardData.condition }}
+{{- $_ := unset $dashboardData "condition" -}}
+
+{{- $dashboardResult := toRawJson $dashboardData -}}
+{{- $_ := set $ctx "extraLabels" $.Values.dashboards.labels }}
+{{- if $.Values.dashboards.grafanaOperator.enabled }}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  namespace: {{ $.Values.dashboards.namespace | default (include "vm.namespace" $) }}
+  name: {{ printf "%s-%s" (include "vm.plain.fullname" (dict "helm" $ "kindOverride" "vlsingle")) $dashboardName | replace "_" "" }}
+  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  {{- with $.Values.dashboards.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  json: | {{ $dashboardResult | nindent 4 }}
+  {{- toYaml $.Values.dashboards.grafanaOperator.spec | nindent 2 }}
+{{- else }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: {{ $.Values.dashboards.namespace | default (include "vm.namespace" $) }}
+  name: {{ printf "%s-%s" (include "vm.plain.fullname" (dict "helm" $ "kindOverride" "vlsingle")) $dashboardName | replace "_" "" }}
+  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  {{- with $.Values.dashboards.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{ $dashboardName }}.json: | {{ $dashboardResult | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

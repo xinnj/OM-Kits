@@ -114,36 +114,28 @@ func (config *PrometheusConfig) validate() error {
 }
 
 type LoggingConfig struct {
-	collectNamespaces string
-	storageClass      string
-	esStorageSizeGi   int
-	esDeleteAgeDay    int
-	esColdAgeDay      int
-	esWarmAgeDay      int
-	nodeAffinity      bool
-	errorLogAlert     bool
-	enableMonitoring  bool
-	resourcesPreset   string
+	collectNamespaces            string
+	storageClass                 string
+	storageSizeGi                int
+	retentionDays                int
+	retentionMaxDiskUsagePercent int
+	nodeAffinity                 bool
+	errorLogAlert                bool
+	enableMonitoring             bool
 }
 
 func (config *LoggingConfig) validate() error {
-	if config.esStorageSizeGi == 0 {
-		return errors.New("Elasticsearch storage size is 0.")
+	if config.storageSizeGi == 0 {
+		return errors.New("VictoriaLogs storage size is 0.")
 	}
-	if config.esDeleteAgeDay == 0 {
-		return errors.New("Elasticsearch delete age is 0.")
+	if config.retentionDays == 0 {
+		return errors.New("VictoriaLogs retention days is 0.")
 	}
-	if config.esColdAgeDay == 0 {
-		return errors.New("Elasticsearch cold age is 0.")
-	}
-	if config.esWarmAgeDay == 0 {
-		return errors.New("Elasticsearch warm age is 0.")
+	if config.retentionMaxDiskUsagePercent < 1 || config.retentionMaxDiskUsagePercent > 100 {
+		return errors.New("VictoriaLogs max disk usage percent must be between 1 and 100.")
 	}
 	if config.storageClass == "" {
-		return errors.New("Elasticsearch storage class is empty.")
-	}
-	if config.resourcesPreset == "" {
-		return errors.New("Elasticsearch resources preset is empty.")
+		return errors.New("VictoriaLogs storage class is empty.")
 	}
 	return nil
 }
@@ -192,16 +184,14 @@ var prometheusConfig = PrometheusConfig{
 }
 
 var loggingConfig = LoggingConfig{
-	collectNamespaces: "",
-	storageClass:      "",
-	esStorageSizeGi:   20,
-	esDeleteAgeDay:    365,
-	esColdAgeDay:      30,
-	esWarmAgeDay:      7,
-	nodeAffinity:      true,
-	errorLogAlert:     false,
-	enableMonitoring:  false,
-	resourcesPreset:   "",
+	collectNamespaces:            "",
+	storageClass:                 "",
+	storageSizeGi:                20,
+	retentionDays:                365,
+	retentionMaxDiskUsagePercent: 90,
+	nodeAffinity:                 true,
+	errorLogAlert:                false,
+	enableMonitoring:             false,
 }
 
 var permissionManagerConfig = PermissionManagerConfig{
@@ -534,21 +524,17 @@ func selectPackage(index int, mainText string) {
 			formPackage.AddDropDown("Storage Class: ", storageClasses, initialOption, func(option string, optionIndex int) {
 				loggingConfig.storageClass = option
 			})
-			formPackage.AddInputField("Elasticsearch storage size (Gi): ", strconv.Itoa(loggingConfig.esStorageSizeGi),
+			formPackage.AddInputField("VictoriaLogs storage size (Gi): ", strconv.Itoa(loggingConfig.storageSizeGi),
 				0, nil, func(text string) {
-					loggingConfig.esStorageSizeGi, _ = strconv.Atoi(text)
+					loggingConfig.storageSizeGi, _ = strconv.Atoi(text)
 				})
-			formPackage.AddInputField("Lifecycle warm age (day): ", strconv.Itoa(loggingConfig.esWarmAgeDay),
+			formPackage.AddInputField("Log retention (days): ", strconv.Itoa(loggingConfig.retentionDays),
 				0, nil, func(text string) {
-					loggingConfig.esWarmAgeDay, _ = strconv.Atoi(text)
+					loggingConfig.retentionDays, _ = strconv.Atoi(text)
 				})
-			formPackage.AddInputField("Lifecycle cold age (day): ", strconv.Itoa(loggingConfig.esColdAgeDay),
+			formPackage.AddInputField("Log max disk usage percent: ", strconv.Itoa(loggingConfig.retentionMaxDiskUsagePercent),
 				0, nil, func(text string) {
-					loggingConfig.esColdAgeDay, _ = strconv.Atoi(text)
-				})
-			formPackage.AddInputField("Lifecycle delete age (day): ", strconv.Itoa(loggingConfig.esDeleteAgeDay),
-				0, nil, func(text string) {
-					loggingConfig.esDeleteAgeDay, _ = strconv.Atoi(text)
+					loggingConfig.retentionMaxDiskUsagePercent, _ = strconv.Atoi(text)
 				})
 			formPackage.AddCheckbox("Node affinity: ", loggingConfig.nodeAffinity, func(checked bool) {
 				loggingConfig.nodeAffinity = checked
@@ -558,12 +544,6 @@ func selectPackage(index int, mainText string) {
 			})
 			formPackage.AddCheckbox("Enable monitoring: ", loggingConfig.enableMonitoring, func(checked bool) {
 				loggingConfig.enableMonitoring = checked
-			})
-
-			resourcesPresets := []string{"nano", "micro", "small", "medium", "large", "xlarge", "2xlarge"}
-			initialOption = dropdownIndex(resourcesPresets, loggingConfig.resourcesPreset, "medium")
-			formPackage.AddDropDown("Resources preset: ", resourcesPresets, initialOption, func(option string, optionIndex int) {
-				loggingConfig.resourcesPreset = option
 			})
 		}
 	case "Permission Manager":

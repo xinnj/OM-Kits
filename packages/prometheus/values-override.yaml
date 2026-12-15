@@ -1434,6 +1434,9 @@ grafana:
   image:
     registry: ${IDO_DOCKER_CONTAINER_MIRROR}
 
+  plugins:
+    - victoriametrics-logs-datasource
+
   ## ForceDeployDatasources Create datasource configmap even if grafana deployment has been disabled
   ##
   forceDeployDatasources: false
@@ -1737,6 +1740,14 @@ grafana:
         logLevelField: level
         logMessageField: log
         timeField: "@timestamp"
+      readOnly: false
+    - name: VictoriaLogs
+      orgId: 1
+      type: victoriametrics-logs-datasource
+      access: proxy
+      url: "http://vlsingle-victoria-logs.logging:9428"
+      basicAuth: false
+      isDefault: false
       readOnly: false
 
   # - name: prometheus-sample

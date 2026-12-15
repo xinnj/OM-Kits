@@ -249,9 +249,11 @@ func buildTasks() (tasks []task, envs []string) {
 			logPath = "/var/log/containers/*.log"
 		}
 
-		nodeAffinityPreset := ""
+		nodeSelector := "{}"
+		tolerations := "[]"
 		if loggingConfig.nodeAffinity {
-			nodeAffinityPreset = "hard"
+			nodeSelector = `{logging: "yes"}`
+			tolerations = `[{key: logging, operator: Equal, value: "yes", effect: NoSchedule}]`
 		}
 
 		alertLogLevel := "none"
@@ -260,15 +262,14 @@ func buildTasks() (tasks []task, envs []string) {
 		}
 
 		envs = append(envs, "IDO_FLUENT_LOG_PATH="+logPath)
-		envs = append(envs, "IDO_ES_STORAGE_SIZE="+strconv.Itoa(loggingConfig.esStorageSizeGi)+"Gi")
-		envs = append(envs, "IDO_ES_STORAGE_CLASS="+loggingConfig.storageClass)
-		envs = append(envs, "IDO_ES_NODE_AFFINITY="+nodeAffinityPreset)
-		envs = append(envs, "IDO_ES_WARM_AGE="+strconv.Itoa(loggingConfig.esWarmAgeDay))
-		envs = append(envs, "IDO_ES_COLD_AGE="+strconv.Itoa(loggingConfig.esColdAgeDay))
-		envs = append(envs, "IDO_ES_DELETE_AGE="+strconv.Itoa(loggingConfig.esDeleteAgeDay))
+		envs = append(envs, "IDO_VLS_STORAGE_SIZE="+strconv.Itoa(loggingConfig.storageSizeGi)+"Gi")
+		envs = append(envs, "IDO_VLS_STORAGE_CLASS="+loggingConfig.storageClass)
+		envs = append(envs, "IDO_VLS_RETENTION_DAYS="+strconv.Itoa(loggingConfig.retentionDays))
+		envs = append(envs, "IDO_VLS_RETENTION_MAX_DISK_USAGE_PERCENT="+strconv.Itoa(loggingConfig.retentionMaxDiskUsagePercent))
+		envs = append(envs, "IDO_VLS_NODE_SELECTOR="+nodeSelector)
+		envs = append(envs, "IDO_VLS_TOLERATIONS="+tolerations)
 		envs = append(envs, "IDO_FLUENT_ALERT_LOG_LEVEL="+alertLogLevel)
 		envs = append(envs, "IDO_LOGGING_MONITORING="+strconv.FormatBool(loggingConfig.enableMonitoring))
-		envs = append(envs, "IDO_ES_RESOURCES_PRESET="+loggingConfig.resourcesPreset)
 	}
 
 	if installPermissionManager {

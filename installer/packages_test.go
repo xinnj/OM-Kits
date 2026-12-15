@@ -2,6 +2,26 @@ package main
 
 import "testing"
 
+func TestLoggingValidateRetentionMaxDiskUsagePercent(t *testing.T) {
+	valid := LoggingConfig{
+		storageSizeGi:                20,
+		retentionDays:                365,
+		retentionMaxDiskUsagePercent: 90,
+		storageClass:                 "standard",
+	}
+	if err := valid.validate(); err != nil {
+		t.Fatalf("validate() returned error for valid config: %v", err)
+	}
+
+	for _, percent := range []int{0, 101} {
+		config := valid
+		config.retentionMaxDiskUsagePercent = percent
+		if err := config.validate(); err == nil {
+			t.Errorf("validate() accepted max disk usage percent %d", percent)
+		}
+	}
+}
+
 func TestPrometheusValidateAlertSignature(t *testing.T) {
 	tests := []struct {
 		name      string

@@ -476,6 +476,11 @@ config:
 
   ## https://docs.fluentbit.io/manual/pipeline/outputs
   outputs: |
+    #    [OUTPUT]
+    #        Name stdout
+    #        Match kube.*
+    #        Format json_lines
+    #        json_date_format iso8601
     [OUTPUT]
         Name es
         Match kube.*
@@ -485,6 +490,16 @@ config:
         Suppress_Type_Name On
         # Per-output disk cap; oldest chunks are discarded once full.
         storage.total_limit_size 1G
+    [OUTPUT]
+        Name http
+        Match kube.*
+        Host vlsingle-victoria-logs
+        Port 9428
+        URI /insert/jsonline?_msg_field=log&_time_field=date&_stream_fields=namespace,app,kubernetes.pod_name,kubernetes.container_name
+        Format json_lines
+        Retry_Limit False
+        storage.total_limit_size 1G
+        Alias vlogs
     [OUTPUT]
         Name http
         Match error

@@ -91,14 +91,14 @@ type prometheusState struct {
 type loggingState struct {
 	CollectNamespaces string `json:"collectNamespaces"`
 	StorageClass      string `json:"storageClass"`
-	ESStorageSizeGi   int    `json:"esStorageSizeGi"`
-	ESDeleteAgeDay    int    `json:"esDeleteAgeDay"`
-	ESColdAgeDay      int    `json:"esColdAgeDay"`
-	ESWarmAgeDay      int    `json:"esWarmAgeDay"`
-	NodeAffinity      bool   `json:"nodeAffinity"`
-	ErrorLogAlert     bool   `json:"errorLogAlert"`
-	EnableMonitoring  bool   `json:"enableMonitoring"`
-	ResourcesPreset   string `json:"resourcesPreset"`
+	// The next two JSON keys are kept from the Elasticsearch era so saved
+	// ConfigMap state still restores after the VictoriaLogs switch.
+	StorageSizeGi                int  `json:"esStorageSizeGi"`
+	RetentionDays                int  `json:"esDeleteAgeDay"`
+	RetentionMaxDiskUsagePercent int  `json:"retentionMaxDiskUsagePercent"`
+	NodeAffinity                 bool `json:"nodeAffinity"`
+	ErrorLogAlert                bool `json:"errorLogAlert"`
+	EnableMonitoring             bool `json:"enableMonitoring"`
 }
 
 type permissionManagerState struct {
@@ -163,16 +163,14 @@ func captureState() wizardState {
 				WeChatEnabled:             prometheusConfig.weChatEnabled,
 			},
 			Logging: loggingState{
-				CollectNamespaces: loggingConfig.collectNamespaces,
-				StorageClass:      loggingConfig.storageClass,
-				ESStorageSizeGi:   loggingConfig.esStorageSizeGi,
-				ESDeleteAgeDay:    loggingConfig.esDeleteAgeDay,
-				ESColdAgeDay:      loggingConfig.esColdAgeDay,
-				ESWarmAgeDay:      loggingConfig.esWarmAgeDay,
-				NodeAffinity:      loggingConfig.nodeAffinity,
-				ErrorLogAlert:     loggingConfig.errorLogAlert,
-				EnableMonitoring:  loggingConfig.enableMonitoring,
-				ResourcesPreset:   loggingConfig.resourcesPreset,
+				CollectNamespaces:            loggingConfig.collectNamespaces,
+				StorageClass:                 loggingConfig.storageClass,
+				StorageSizeGi:                loggingConfig.storageSizeGi,
+				RetentionDays:                loggingConfig.retentionDays,
+				RetentionMaxDiskUsagePercent: loggingConfig.retentionMaxDiskUsagePercent,
+				NodeAffinity:                 loggingConfig.nodeAffinity,
+				ErrorLogAlert:                loggingConfig.errorLogAlert,
+				EnableMonitoring:             loggingConfig.enableMonitoring,
 			},
 			PermissionManager: permissionManagerState{
 				ClusterName:    permissionManagerConfig.clusterName,
@@ -217,14 +215,12 @@ func applyState(state wizardState) {
 
 	loggingConfig.collectNamespaces = state.Packages.Logging.CollectNamespaces
 	loggingConfig.storageClass = state.Packages.Logging.StorageClass
-	loggingConfig.esStorageSizeGi = state.Packages.Logging.ESStorageSizeGi
-	loggingConfig.esDeleteAgeDay = state.Packages.Logging.ESDeleteAgeDay
-	loggingConfig.esColdAgeDay = state.Packages.Logging.ESColdAgeDay
-	loggingConfig.esWarmAgeDay = state.Packages.Logging.ESWarmAgeDay
+	loggingConfig.storageSizeGi = state.Packages.Logging.StorageSizeGi
+	loggingConfig.retentionDays = state.Packages.Logging.RetentionDays
+	loggingConfig.retentionMaxDiskUsagePercent = state.Packages.Logging.RetentionMaxDiskUsagePercent
 	loggingConfig.nodeAffinity = state.Packages.Logging.NodeAffinity
 	loggingConfig.errorLogAlert = state.Packages.Logging.ErrorLogAlert
 	loggingConfig.enableMonitoring = state.Packages.Logging.EnableMonitoring
-	loggingConfig.resourcesPreset = state.Packages.Logging.ResourcesPreset
 
 	permissionManagerConfig.clusterName = state.Packages.PermissionManager.ClusterName
 	permissionManagerConfig.clusterAddress = state.Packages.PermissionManager.ClusterAddress
