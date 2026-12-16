@@ -15,7 +15,7 @@ mkdir -p "$work/bin" "$work/packages/prometheus/kube-prometheus-stack"
 cp "$repo/install.sh" "$work/packages/prometheus/install.sh"
 cp "$repo/../check-undefined-env.sh" "$work/packages/check-undefined-env.sh"
 chmod +x "$work/packages/check-undefined-env.sh"
-printf 'test: ${IDO_TEST_VALUE}\n' > "$work/packages/prometheus/values-override.yaml"
+printf 'test: ${IDO_TEST_VALUE}\nnodeSelector: ${IDO_PROMETHEUS_NODE_SELECTOR}\ntolerations: ${IDO_PROMETHEUS_TOLERATIONS}\n' > "$work/packages/prometheus/values-override.yaml"
 
 cat > "$work/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
@@ -68,6 +68,10 @@ run_install() {
     IDO_EMAIL_ENABLED=false \
     IDO_ALERTING_LANG=en \
     IDO_GHCR_CONTAINER_MIRROR=ghcr.io \
+    IDO_PROMETHEUS_NODE_SELECTOR='{kubernetes.io/os: linux}' \
+    IDO_PROMETHEUS_TOLERATIONS='[]' \
+    IDO_PROMETHEUS_NODE= \
+    IDO_PROMETHEUS_TAINT_NODE=false \
     IDO_TEST_VALUE=value \
     "$@" \
     bash "$work/packages/prometheus/install.sh" >/dev/null 2>&1
@@ -127,7 +131,57 @@ else
   failures=$((failures + 1))
 fi
 
+# Node affinity: label the selected node and render the selector/tolerations.
+if run_install "$work/help-helm4.txt" "$work/affinity.log" \
+    IDO_PROMETHEUS_NODE=devops-2 \
+    IDO_PROMETHEUS_NODE_SELECTOR='{kubernetes.io/os: linux, monitoring: "yes"}' \
+    IDO_PROMETHEUS_TOLERATIONS='[{key: monitoring, operator: Equal, value: "yes", effect: NoSchedule}]'; then
+  if ! grep -q "label node devops-2 monitoring=yes --overwrite" "$work/affinity.log.kubectl"; then
+    echo "FAIL: selected node was not labelled for node affinity"
+    failures=$((failures + 1))
+  fi
+  if grep -q "taint node devops-2" "$work/affinity.log.kubectl"; then
+    echo "FAIL: node was tainted while the taint checkbox was off"
+    failures=$((failures + 1))
+  fi
+  if ! grep -q 'nodeSelector: {kubernetes.io/os: linux, monitoring: "yes"}' "$work/packages/prometheus/values.yaml"; then
+    echo "FAIL: rendered values.yaml does not contain the templated nodeSelector"
+    failures=$((failures + 1))
+  fi
+  if ! grep -q 'tolerations: \[{key: monitoring, operator: Equal, value: "yes", effect: NoSchedule}\]' "$work/packages/prometheus/values.yaml"; then
+    echo "FAIL: rendered values.yaml does not contain the templated tolerations"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: install.sh failed with node affinity enabled"
+  failures=$((failures + 1))
+fi
+
+# Node affinity with the taint checkbox on: taint the selected node too.
+if run_install "$work/help-helm4.txt" "$work/taint.log" \
+    IDO_PROMETHEUS_NODE=devops-2 \
+    IDO_PROMETHEUS_TAINT_NODE=true; then
+  if ! grep -q "taint node devops-2 monitoring=yes:NoSchedule --overwrite" "$work/taint.log.kubectl"; then
+    echo "FAIL: selected node was not tainted when the taint checkbox was on"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: install.sh failed with node tainting enabled"
+  failures=$((failures + 1))
+fi
+
+# No node selected: neither label nor taint is applied.
+if run_install "$work/help-helm4.txt" "$work/no-affinity.log"; then
+  if grep -qE "(label|taint) node " "$work/no-affinity.log.kubectl"; then
+    echo "FAIL: node was labelled or tainted without a selected node"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: install.sh failed with node affinity disabled"
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: Helm 3/4 server-side apply flags and email Secret handling"
+echo "PASS: Helm 3/4 server-side apply flags, email Secret and node affinity handling"

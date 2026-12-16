@@ -50,6 +50,9 @@ type PrometheusConfig struct {
 	emailTo                   string
 	emailUsername             string
 	emailPassword             string
+	nodeAffinity              bool
+	node                      string
+	taintNode                 bool
 }
 
 func (config *PrometheusConfig) validate() error {
@@ -67,6 +70,9 @@ func (config *PrometheusConfig) validate() error {
 	}
 	if config.grafanaRootUrl == "" {
 		return errors.New("Grafana root URL is empty.")
+	}
+	if config.nodeAffinity && config.node == "" {
+		return errors.New("Node must be selected when node affinity is enabled.")
 	}
 
 	switch config.adapterLang {
@@ -160,6 +166,8 @@ type LoggingConfig struct {
 	retentionDays                int
 	retentionMaxDiskUsagePercent int
 	nodeAffinity                 bool
+	node                         string
+	taintNode                    bool
 	errorLogAlert                bool
 	enableMonitoring             bool
 }
@@ -176,6 +184,9 @@ func (config *LoggingConfig) validate() error {
 	}
 	if config.storageClass == "" {
 		return errors.New("VictoriaLogs storage class is empty.")
+	}
+	if config.nodeAffinity && config.node == "" {
+		return errors.New("Node must be selected when node affinity is enabled.")
 	}
 	return nil
 }
@@ -241,6 +252,7 @@ var permissionManagerConfig = PermissionManagerConfig{
 }
 
 var storageClasses []string
+var clusterNodes []string
 var packages = []string{"Local-Path Provisioner", "NFS Provisioner", "Prometheus", "Logging", "Permission Manager", "K8s Tunnel Server"}
 var listPackages = tview.NewList()
 var formPackage = tview.NewForm()
@@ -253,6 +265,7 @@ func initFlexPackages() {
 	}
 
 	storageClasses = mergeStorageClasses(getStorageClasses(), prometheusConfig.storageClass, loggingConfig.storageClass)
+	clusterNodes = getNodeNames()
 	flexPackages.Clear()
 	flexList := tview.NewFlex()
 	flexList.SetTitle("Packages").SetBorder(true)
@@ -503,6 +516,7 @@ func selectPackage(index int, mainText string) {
 				0, nil, func(text string) {
 					prometheusConfig.prometheusStorageSizeGi, _ = strconv.Atoi(text)
 				})
+			addNodeAffinityFields(index, mainText, &prometheusConfig.nodeAffinity, &prometheusConfig.node, &prometheusConfig.taintNode)
 
 			if prometheusConfig.grafanaRootUrl == "" {
 				prometheusConfig.grafanaRootUrl = "https://" + basicInfo.host + "/grafana"
@@ -616,9 +630,7 @@ func selectPackage(index int, mainText string) {
 				0, nil, func(text string) {
 					loggingConfig.retentionMaxDiskUsagePercent, _ = strconv.Atoi(text)
 				})
-			formPackage.AddCheckbox("Node affinity: ", loggingConfig.nodeAffinity, func(checked bool) {
-				loggingConfig.nodeAffinity = checked
-			})
+			addNodeAffinityFields(index, mainText, &loggingConfig.nodeAffinity, &loggingConfig.node, &loggingConfig.taintNode)
 			formPackage.AddCheckbox("Send alert when ERROR level log detected: ", loggingConfig.errorLogAlert, func(checked bool) {
 				loggingConfig.errorLogAlert = checked
 			})
@@ -673,6 +685,39 @@ func mergeStorageClasses(classes []string, saved ...string) []string {
 		}
 	}
 	return classes
+}
+
+// addNodeAffinityFields renders the shared "Node affinity" controls used by
+// the Prometheus and Logging forms. Checking the box rebuilds the form so the
+// node dropdown and taint option appear only when needed.
+func addNodeAffinityFields(index int, mainText string, enabled *bool, node *string, taint *bool) {
+	formPackage.AddCheckbox("Node affinity: ", *enabled, func(checked bool) {
+		*enabled = checked
+		selectPackage(index, mainText)
+	})
+	if *enabled {
+		nodeIndex := slices.Index(clusterNodes, *node)
+		formPackage.AddDropDown("Node: ", clusterNodes, nodeIndex, func(option string, optionIndex int) {
+			*node = option
+		})
+		formPackage.AddCheckbox("Apply taint to node: ", *taint, func(checked bool) {
+			*taint = checked
+		})
+	}
+}
+
+func getNodeNames() []string {
+	result, err := execCommand("kubectl get nodes --no-headers -o custom-columns=\":metadata.name\"", 0)
+	check(err)
+
+	var nodes []string
+	for _, line := range strings.Split(string(result), "\n") {
+		name := strings.TrimSpace(line)
+		if name != "" {
+			nodes = append(nodes, name)
+		}
+	}
+	return nodes
 }
 
 func getStorageClasses() []string {

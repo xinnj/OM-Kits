@@ -236,6 +236,18 @@ func buildTasks() (tasks []task, envs []string) {
 		envs = append(envs, "IDO_PROMETHEUS_STORAGE_SIZE="+strconv.Itoa(prometheusConfig.prometheusStorageSizeGi)+"Gi")
 		envs = append(envs, "IDO_PROMETHEUS_STORAGE_CLASS="+prometheusConfig.storageClass)
 		envs = append(envs, "IDO_GF_SERVER_ROOT_URL="+prometheusConfig.grafanaRootUrl)
+
+		nodeSelector := `{kubernetes.io/os: linux}`
+		node := ""
+		if prometheusConfig.nodeAffinity && prometheusConfig.node != "" {
+			nodeSelector = `{kubernetes.io/os: linux, monitoring: "yes"}`
+			node = prometheusConfig.node
+		}
+		envs = append(envs, "IDO_PROMETHEUS_NODE_SELECTOR="+nodeSelector)
+		// Always tolerating a taint that may not exist is harmless.
+		envs = append(envs, `IDO_PROMETHEUS_TOLERATIONS=[{key: monitoring, operator: Equal, value: "yes", effect: NoSchedule}]`)
+		envs = append(envs, "IDO_PROMETHEUS_NODE="+node)
+		envs = append(envs, "IDO_PROMETHEUS_TAINT_NODE="+strconv.FormatBool(prometheusConfig.nodeAffinity && prometheusConfig.taintNode))
 	}
 
 	if installLogging {
@@ -258,11 +270,12 @@ func buildTasks() (tasks []task, envs []string) {
 		}
 
 		nodeSelector := "{}"
-		tolerations := "[]"
-		if loggingConfig.nodeAffinity {
+		node := ""
+		if loggingConfig.nodeAffinity && loggingConfig.node != "" {
 			nodeSelector = `{logging: "yes"}`
-			tolerations = `[{key: logging, operator: Equal, value: "yes", effect: NoSchedule}]`
+			node = loggingConfig.node
 		}
+		tolerations := `[{key: logging, operator: Equal, value: "yes", effect: NoSchedule}]`
 
 		alertLogLevel := "none"
 		if loggingConfig.errorLogAlert {
@@ -276,6 +289,8 @@ func buildTasks() (tasks []task, envs []string) {
 		envs = append(envs, "IDO_VLS_RETENTION_MAX_DISK_USAGE_PERCENT="+strconv.Itoa(loggingConfig.retentionMaxDiskUsagePercent))
 		envs = append(envs, "IDO_VLS_NODE_SELECTOR="+nodeSelector)
 		envs = append(envs, "IDO_VLS_TOLERATIONS="+tolerations)
+		envs = append(envs, "IDO_VLS_NODE="+node)
+		envs = append(envs, "IDO_VLS_TAINT_NODE="+strconv.FormatBool(loggingConfig.nodeAffinity && loggingConfig.taintNode))
 		envs = append(envs, "IDO_LOGGING_ALERT_LOG_LEVEL="+alertLogLevel)
 		envs = append(envs, "IDO_LOGGING_MONITORING="+strconv.FormatBool(loggingConfig.enableMonitoring))
 	}

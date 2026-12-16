@@ -1208,8 +1208,7 @@ alertmanager:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector:
-      kubernetes.io/os: linux
+    nodeSelector: ${IDO_PROMETHEUS_NODE_SELECTOR}
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -1253,7 +1252,7 @@ alertmanager:
     ## If specified, the pod's tolerations.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
-    tolerations: []
+    tolerations: ${IDO_PROMETHEUS_TOLERATIONS}
     # - key: "key"
     #   operator: "Equal"
     #   value: "value"
@@ -1440,6 +1439,8 @@ alertmanager:
 grafana:
   enabled: true
   namespaceOverride: ""
+  nodeSelector: ${IDO_PROMETHEUS_NODE_SELECTOR}
+  tolerations: ${IDO_PROMETHEUS_TOLERATIONS}
 
   image:
     registry: ${IDO_DOCKER_CONTAINER_MIRROR}
@@ -4786,7 +4787,7 @@ prometheus:
     ## Tolerations for use with node taints
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
-    tolerations: []
+    tolerations: ${IDO_PROMETHEUS_TOLERATIONS}
     #  - key: "key"
     #    operator: "Equal"
     #    value: "value"
@@ -4853,8 +4854,7 @@ prometheus:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector:
-      kubernetes.io/os: linux
+    nodeSelector: ${IDO_PROMETHEUS_NODE_SELECTOR}
 
     ## Secrets is a list of Secrets in the same namespace as the Prometheus object, which shall be mounted into the Prometheus Pods.
     ## The Secrets are mounted into /etc/prometheus/secrets/. Secrets changes after initial creation of a Prometheus object are not

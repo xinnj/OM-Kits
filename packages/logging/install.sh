@@ -17,6 +17,16 @@ if [[ "$helm_upgrade_help" == *--server-side* && "$helm_upgrade_help" == *--forc
 fi
 unset helm_upgrade_help
 
+# Node affinity: label (and optionally taint) the node selected in the wizard.
+if [ -n "${IDO_VLS_NODE:-}" ]; then
+  echo "Label node ${IDO_VLS_NODE} with logging=yes for node affinity"
+  kubectl label node "${IDO_VLS_NODE}" logging=yes --overwrite
+  if [ "${IDO_VLS_TAINT_NODE:-false}" = "true" ]; then
+    echo "Taint node ${IDO_VLS_NODE} with logging=yes:NoSchedule"
+    kubectl taint node "${IDO_VLS_NODE}" logging=yes:NoSchedule --overwrite
+  fi
+fi
+
 # Install victoria-logs
 envsubst < "${base}/values-vls-override.yaml" > "${base}/values-vls.yaml"
 "${base}/../check-undefined-env.sh" "${base}/values-vls.yaml"

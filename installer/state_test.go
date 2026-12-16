@@ -52,6 +52,9 @@ func resetStateGlobals() {
 		emailTo:                   "sentinel-to@example.com",
 		emailUsername:             "sentinel-user",
 		emailPassword:             "sentinel-email-password",
+		nodeAffinity:              true,
+		node:                      "sentinel-prom-node",
+		taintNode:                 true,
 	}
 	installLogging = true
 	loggingConfig = LoggingConfig{
@@ -61,6 +64,8 @@ func resetStateGlobals() {
 		retentionDays:                42,
 		retentionMaxDiskUsagePercent: 43,
 		nodeAffinity:                 false,
+		node:                         "sentinel-log-node",
+		taintNode:                    true,
 		errorLogAlert:                true,
 		enableMonitoring:             true,
 	}
@@ -344,6 +349,9 @@ func TestApplyStateJSONRestoresPackages(t *testing.T) {
 		emailTo:                   "sentinel-to@example.com",
 		emailUsername:             "sentinel-user",
 		emailPassword:             "from-secret",
+		nodeAffinity:              true,
+		node:                      "sentinel-prom-node",
+		taintNode:                 true,
 	}) {
 		t.Fatalf("prometheus config was not restored without touching credentials: %+v", prometheusConfig)
 	}
@@ -357,6 +365,8 @@ func TestApplyStateJSONRestoresPackages(t *testing.T) {
 		retentionDays:                42,
 		retentionMaxDiskUsagePercent: 43,
 		nodeAffinity:                 false,
+		node:                         "sentinel-log-node",
+		taintNode:                    true,
 		errorLogAlert:                true,
 		enableMonitoring:             true,
 	}) {

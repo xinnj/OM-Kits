@@ -88,6 +88,61 @@ func TestPrometheusValidateEmail(t *testing.T) {
 	}
 }
 
+func TestLoggingValidateNodeAffinity(t *testing.T) {
+	valid := LoggingConfig{
+		storageSizeGi:                20,
+		retentionDays:                365,
+		retentionMaxDiskUsagePercent: 90,
+		storageClass:                 "standard",
+	}
+
+	disabled := valid
+	disabled.nodeAffinity = false
+	if err := disabled.validate(); err != nil {
+		t.Fatalf("validate() returned error when node affinity is disabled: %v", err)
+	}
+
+	missingNode := valid
+	missingNode.nodeAffinity = true
+	if err := missingNode.validate(); err == nil {
+		t.Fatal("validate() accepted enabled node affinity without a selected node")
+	}
+
+	withNode := missingNode
+	withNode.node = "node-1"
+	if err := withNode.validate(); err != nil {
+		t.Errorf("validate() rejected enabled node affinity with a selected node: %v", err)
+	}
+}
+
+func TestPrometheusValidateNodeAffinity(t *testing.T) {
+	valid := PrometheusConfig{
+		alertmanagerStorageSizeGi: 1,
+		grafanaStorageSizeGi:      1,
+		prometheusStorageSizeGi:   1,
+		storageClass:              "standard",
+		grafanaRootUrl:            "https://example.com/grafana",
+	}
+
+	disabled := valid
+	disabled.nodeAffinity = false
+	if err := disabled.validate(); err != nil {
+		t.Fatalf("validate() returned error when node affinity is disabled: %v", err)
+	}
+
+	missingNode := valid
+	missingNode.nodeAffinity = true
+	if err := missingNode.validate(); err == nil {
+		t.Fatal("validate() accepted enabled node affinity without a selected node")
+	}
+
+	withNode := missingNode
+	withNode.node = "node-1"
+	if err := withNode.validate(); err != nil {
+		t.Errorf("validate() rejected enabled node affinity with a selected node: %v", err)
+	}
+}
+
 func TestPrometheusValidateAlertSignature(t *testing.T) {
 	tests := []struct {
 		name      string

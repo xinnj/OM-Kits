@@ -12,6 +12,9 @@ base=$(dirname "$0")
 : "${IDO_ALERTING_LANG:?IDO_ALERTING_LANG must be set to en or zh}"
 # The chart renders the admission-webhook certgen image from this registry.
 : "${IDO_GHCR_CONTAINER_MIRROR:?IDO_GHCR_CONTAINER_MIRROR must be set (e.g. ghcr.io or ghcr.nju.edu.cn)}"
+: "${IDO_PROMETHEUS_NODE_SELECTOR:?IDO_PROMETHEUS_NODE_SELECTOR must be set}"
+: "${IDO_PROMETHEUS_TOLERATIONS:?IDO_PROMETHEUS_TOLERATIONS must be set}"
+: "${IDO_PROMETHEUS_TAINT_NODE:?IDO_PROMETHEUS_TAINT_NODE must be set to true or false}"
 
 echo "##########################################################################"
 echo "### Install Prometheus Stack ###"
@@ -87,6 +90,16 @@ if [ "$email" = true ] && [ -n "${IDO_EMAIL_USERNAME:-}" ]; then
     | kubectl apply --server-side --force-conflicts --field-manager=ido-installer-email -n monitoring -f -
 else
   kubectl -n monitoring delete secret "$emailPasswordSecret" --ignore-not-found
+fi
+
+# Node affinity: label (and optionally taint) the node selected in the wizard.
+if [ -n "${IDO_PROMETHEUS_NODE:-}" ]; then
+  echo "Label node ${IDO_PROMETHEUS_NODE} with monitoring=yes for node affinity"
+  kubectl label node "${IDO_PROMETHEUS_NODE}" monitoring=yes --overwrite
+  if [ "$IDO_PROMETHEUS_TAINT_NODE" = "true" ]; then
+    echo "Taint node ${IDO_PROMETHEUS_NODE} with monitoring=yes:NoSchedule"
+    kubectl taint node "${IDO_PROMETHEUS_NODE}" monitoring=yes:NoSchedule --overwrite
+  fi
 fi
 
 # Install prometheus

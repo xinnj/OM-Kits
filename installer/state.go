@@ -91,6 +91,9 @@ type prometheusState struct {
 	EmailFrom                 string `json:"emailFrom"`
 	EmailTo                   string `json:"emailTo"`
 	EmailUsername             string `json:"emailUsername"`
+	NodeAffinity              bool   `json:"nodeAffinity"`
+	Node                      string `json:"node"`
+	TaintNode                 bool   `json:"taintNode"`
 }
 
 type loggingState struct {
@@ -98,12 +101,14 @@ type loggingState struct {
 	StorageClass      string `json:"storageClass"`
 	// The next two JSON keys are kept from the Elasticsearch era so saved
 	// ConfigMap state still restores after the VictoriaLogs switch.
-	StorageSizeGi                int  `json:"esStorageSizeGi"`
-	RetentionDays                int  `json:"esDeleteAgeDay"`
-	RetentionMaxDiskUsagePercent int  `json:"retentionMaxDiskUsagePercent"`
-	NodeAffinity                 bool `json:"nodeAffinity"`
-	ErrorLogAlert                bool `json:"errorLogAlert"`
-	EnableMonitoring             bool `json:"enableMonitoring"`
+	StorageSizeGi                int    `json:"esStorageSizeGi"`
+	RetentionDays                int    `json:"esDeleteAgeDay"`
+	RetentionMaxDiskUsagePercent int    `json:"retentionMaxDiskUsagePercent"`
+	NodeAffinity                 bool   `json:"nodeAffinity"`
+	Node                         string `json:"node"`
+	TaintNode                    bool   `json:"taintNode"`
+	ErrorLogAlert                bool   `json:"errorLogAlert"`
+	EnableMonitoring             bool   `json:"enableMonitoring"`
 }
 
 type permissionManagerState struct {
@@ -171,6 +176,9 @@ func captureState() wizardState {
 				EmailFrom:                 prometheusConfig.emailFrom,
 				EmailTo:                   prometheusConfig.emailTo,
 				EmailUsername:             prometheusConfig.emailUsername,
+				NodeAffinity:              prometheusConfig.nodeAffinity,
+				Node:                      prometheusConfig.node,
+				TaintNode:                 prometheusConfig.taintNode,
 			},
 			Logging: loggingState{
 				CollectNamespaces:            loggingConfig.collectNamespaces,
@@ -179,6 +187,8 @@ func captureState() wizardState {
 				RetentionDays:                loggingConfig.retentionDays,
 				RetentionMaxDiskUsagePercent: loggingConfig.retentionMaxDiskUsagePercent,
 				NodeAffinity:                 loggingConfig.nodeAffinity,
+				Node:                         loggingConfig.node,
+				TaintNode:                    loggingConfig.taintNode,
 				ErrorLogAlert:                loggingConfig.errorLogAlert,
 				EnableMonitoring:             loggingConfig.enableMonitoring,
 			},
@@ -227,6 +237,9 @@ func applyState(state wizardState) {
 	prometheusConfig.emailFrom = state.Packages.Prometheus.EmailFrom
 	prometheusConfig.emailTo = state.Packages.Prometheus.EmailTo
 	prometheusConfig.emailUsername = state.Packages.Prometheus.EmailUsername
+	prometheusConfig.nodeAffinity = state.Packages.Prometheus.NodeAffinity
+	prometheusConfig.node = state.Packages.Prometheus.Node
+	prometheusConfig.taintNode = state.Packages.Prometheus.TaintNode
 
 	loggingConfig.collectNamespaces = state.Packages.Logging.CollectNamespaces
 	loggingConfig.storageClass = state.Packages.Logging.StorageClass
@@ -234,6 +247,8 @@ func applyState(state wizardState) {
 	loggingConfig.retentionDays = state.Packages.Logging.RetentionDays
 	loggingConfig.retentionMaxDiskUsagePercent = state.Packages.Logging.RetentionMaxDiskUsagePercent
 	loggingConfig.nodeAffinity = state.Packages.Logging.NodeAffinity
+	loggingConfig.node = state.Packages.Logging.Node
+	loggingConfig.taintNode = state.Packages.Logging.TaintNode
 	loggingConfig.errorLogAlert = state.Packages.Logging.ErrorLogAlert
 	loggingConfig.enableMonitoring = state.Packages.Logging.EnableMonitoring
 
