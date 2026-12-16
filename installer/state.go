@@ -86,6 +86,11 @@ type prometheusState struct {
 	DingTalkEnabled           bool   `json:"dingTalkEnabled"`
 	FeishuEnabled             bool   `json:"feishuEnabled"`
 	WeChatEnabled             bool   `json:"weChatEnabled"`
+	EmailEnabled              bool   `json:"emailEnabled"`
+	EmailSmarthost            string `json:"emailSmarthost"`
+	EmailFrom                 string `json:"emailFrom"`
+	EmailTo                   string `json:"emailTo"`
+	EmailUsername             string `json:"emailUsername"`
 }
 
 type loggingState struct {
@@ -161,6 +166,11 @@ func captureState() wizardState {
 				DingTalkEnabled:           prometheusConfig.dingTalkEnabled,
 				FeishuEnabled:             prometheusConfig.feishuEnabled,
 				WeChatEnabled:             prometheusConfig.weChatEnabled,
+				EmailEnabled:              prometheusConfig.emailEnabled,
+				EmailSmarthost:            prometheusConfig.emailSmarthost,
+				EmailFrom:                 prometheusConfig.emailFrom,
+				EmailTo:                   prometheusConfig.emailTo,
+				EmailUsername:             prometheusConfig.emailUsername,
 			},
 			Logging: loggingState{
 				CollectNamespaces:            loggingConfig.collectNamespaces,
@@ -212,6 +222,11 @@ func applyState(state wizardState) {
 	prometheusConfig.dingTalkEnabled = state.Packages.Prometheus.DingTalkEnabled
 	prometheusConfig.feishuEnabled = state.Packages.Prometheus.FeishuEnabled
 	prometheusConfig.weChatEnabled = state.Packages.Prometheus.WeChatEnabled
+	prometheusConfig.emailEnabled = state.Packages.Prometheus.EmailEnabled
+	prometheusConfig.emailSmarthost = state.Packages.Prometheus.EmailSmarthost
+	prometheusConfig.emailFrom = state.Packages.Prometheus.EmailFrom
+	prometheusConfig.emailTo = state.Packages.Prometheus.EmailTo
+	prometheusConfig.emailUsername = state.Packages.Prometheus.EmailUsername
 
 	loggingConfig.collectNamespaces = state.Packages.Logging.CollectNamespaces
 	loggingConfig.storageClass = state.Packages.Logging.StorageClass

@@ -215,6 +215,9 @@ func buildTasks() (tasks []task, envs []string) {
 		if prometheusConfig.weChatEnabled {
 			promEnv = append(promEnv, "IDO_WECHAT_TOKEN="+strings.TrimSpace(prometheusConfig.weChatToken))
 		}
+		if prometheusConfig.emailEnabled && prometheusConfig.emailUsername != "" {
+			promEnv = append(promEnv, "IDO_EMAIL_PASSWORD="+prometheusConfig.emailPassword)
+		}
 		tasks = append(tasks, task{name: "Install Prometheus",
 			command: "chmod +x packages/prometheus/install.sh; packages/prometheus/install.sh",
 			envs:    promEnv})
@@ -223,6 +226,11 @@ func buildTasks() (tasks []task, envs []string) {
 		envs = append(envs, "IDO_DINGTALK_ENABLED="+strconv.FormatBool(prometheusConfig.dingTalkEnabled))
 		envs = append(envs, "IDO_FEISHU_ENABLED="+strconv.FormatBool(prometheusConfig.feishuEnabled))
 		envs = append(envs, "IDO_WECHAT_ENABLED="+strconv.FormatBool(prometheusConfig.weChatEnabled))
+		envs = append(envs, "IDO_EMAIL_ENABLED="+strconv.FormatBool(prometheusConfig.emailEnabled))
+		envs = append(envs, "IDO_EMAIL_SMARTHOST="+prometheusConfig.emailSmarthost)
+		envs = append(envs, "IDO_EMAIL_FROM="+prometheusConfig.emailFrom)
+		envs = append(envs, "IDO_EMAIL_TO="+prometheusConfig.emailTo)
+		envs = append(envs, "IDO_EMAIL_USERNAME="+prometheusConfig.emailUsername)
 		envs = append(envs, "IDO_ALTERMANAGER_STORAGE_SIZE="+strconv.Itoa(prometheusConfig.alertmanagerStorageSizeGi)+"Gi")
 		envs = append(envs, "IDO_GRAFANA_STORAGE_SIZE="+strconv.Itoa(prometheusConfig.grafanaStorageSizeGi)+"Gi")
 		envs = append(envs, "IDO_PROMETHEUS_STORAGE_SIZE="+strconv.Itoa(prometheusConfig.prometheusStorageSizeGi)+"Gi")

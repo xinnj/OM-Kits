@@ -55,6 +55,24 @@ func TestRestoreAdapterCredentialsAlwaysFillTokens(t *testing.T) {
 	}
 }
 
+func TestRestoreEmailPasswordAlwaysFills(t *testing.T) {
+	for _, loaded := range []bool{false, true} {
+		loaded := loaded
+		t.Run(map[bool]string{false: "no saved state", true: "saved state"}[loaded], func(t *testing.T) {
+			resetStateGlobals()
+			t.Cleanup(resetStateGlobals)
+			persistedStateLoaded = loaded
+
+			prometheusConfig.emailPassword = "old"
+			applyRestoredEmailPassword("cluster-email-password")
+
+			if prometheusConfig.emailPassword != "cluster-email-password" {
+				t.Errorf("emailPassword = %q, want %q", prometheusConfig.emailPassword, "cluster-email-password")
+			}
+		})
+	}
+}
+
 func TestRestoreAdapterEnablementDerivedOnlyWithoutSavedState(t *testing.T) {
 	creds := map[string]string{
 		"DINGTALK_TOKEN":  "token",

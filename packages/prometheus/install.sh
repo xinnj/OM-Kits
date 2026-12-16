@@ -8,6 +8,7 @@ base=$(dirname "$0")
 : "${IDO_DINGTALK_ENABLED:?IDO_DINGTALK_ENABLED must be set to true or false}"
 : "${IDO_FEISHU_ENABLED:?IDO_FEISHU_ENABLED must be set to true or false}"
 : "${IDO_WECHAT_ENABLED:?IDO_WECHAT_ENABLED must be set to true or false}"
+: "${IDO_EMAIL_ENABLED:?IDO_EMAIL_ENABLED must be set to true or false}"
 : "${IDO_ALERTING_LANG:?IDO_ALERTING_LANG must be set to en or zh}"
 # The chart renders the admission-webhook certgen image from this registry.
 : "${IDO_GHCR_CONTAINER_MIRROR:?IDO_GHCR_CONTAINER_MIRROR must be set (e.g. ghcr.io or ghcr.nju.edu.cn)}"
@@ -71,6 +72,23 @@ if [ "$dingtalk" = true ] || [ "$feishu" = true ] || [ "$wechat" = true ]; then
   kubectl -n monitoring rollout status "deployment/${adapterRelease}" --timeout=5m
 fi
 
+# Alertmanager reads the SMTP password from a Secret in the same namespace as
+# the AlertmanagerConfig. Keep it out of values.yaml and the Helm release.
+email=false
+if [ "$IDO_EMAIL_ENABLED" = "true" ]; then
+  email=true
+fi
+emailPasswordSecret="alertmanager-email-password"
+if [ "$email" = true ] && [ -n "${IDO_EMAIL_USERNAME:-}" ]; then
+  : "${IDO_EMAIL_PASSWORD:?Email password is required when email username is set}"
+  kubectl create secret generic "$emailPasswordSecret" -n monitoring \
+    --from-literal="authPassword=${IDO_EMAIL_PASSWORD}" \
+    --dry-run=client -o yaml \
+    | kubectl apply --server-side --force-conflicts --field-manager=ido-installer-email -n monitoring -f -
+else
+  kubectl -n monitoring delete secret "$emailPasswordSecret" --ignore-not-found
+fi
+
 # Install prometheus
 envsubst < "${base}/values-override.yaml" > "${base}/values.yaml"
 "${base}/../check-undefined-env.sh" "${base}/values.yaml"
@@ -107,3 +125,7 @@ if helm -n monitoring status prometheus-webhook-dingtalk >/dev/null 2>&1; then
 fi
 kubectl -n monitoring delete configmap prometheus-webhook-dingtalk --ignore-not-found \
   || echo "Warning: could not delete legacy DingTalk ConfigMap"
+
+# Remove the old hard-coded email Secret now that the password is configurable.
+kubectl -n monitoring delete secret email-password --ignore-not-found \
+  || echo "Warning: could not delete legacy email-password Secret"

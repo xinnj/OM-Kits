@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net"
+	"net/mail"
 	"strconv"
 	"strings"
 
@@ -43,6 +44,12 @@ type PrometheusConfig struct {
 	feishuSecret              string
 	weChatEnabled             bool
 	weChatToken               string
+	emailEnabled              bool
+	emailSmarthost            string
+	emailFrom                 string
+	emailTo                   string
+	emailUsername             string
+	emailPassword             string
 }
 
 func (config *PrometheusConfig) validate() error {
@@ -78,6 +85,11 @@ func (config *PrometheusConfig) validate() error {
 	config.feishuToken = strings.TrimSpace(config.feishuToken)
 	config.feishuSecret = strings.TrimSpace(config.feishuSecret)
 	config.weChatToken = strings.TrimSpace(config.weChatToken)
+	config.emailSmarthost = strings.TrimSpace(config.emailSmarthost)
+	config.emailFrom = strings.TrimSpace(config.emailFrom)
+	config.emailTo = strings.TrimSpace(config.emailTo)
+	config.emailUsername = strings.TrimSpace(config.emailUsername)
+	config.emailPassword = strings.TrimSpace(config.emailPassword)
 
 	if config.dingTalkEnabled {
 		if config.dingTalkToken == "" {
@@ -107,6 +119,34 @@ func (config *PrometheusConfig) validate() error {
 		}
 		if strings.Contains(config.weChatToken, "://") {
 			return errors.New("WeChat bot key must be the webhook key value, not the full webhook URL.")
+		}
+	}
+	if config.emailEnabled {
+		if config.emailSmarthost == "" {
+			return errors.New("Email SMTP host is required when email notifications are enabled.")
+		}
+		host, port, err := net.SplitHostPort(config.emailSmarthost)
+		if err != nil || host == "" {
+			return errors.New("Email SMTP host must be host:port, for example smtp.example.com:587.")
+		}
+		portNumber, err := strconv.Atoi(port)
+		if err != nil || portNumber < 1 || portNumber > 65535 {
+			return errors.New("Email SMTP port must be a number between 1 and 65535.")
+		}
+		if config.emailFrom == "" {
+			return errors.New("Email from address is required when email notifications are enabled.")
+		}
+		if _, err := mail.ParseAddress(config.emailFrom); err != nil {
+			return errors.New("Email from address is invalid.")
+		}
+		if config.emailTo == "" {
+			return errors.New("Email to address is required when email notifications are enabled.")
+		}
+		if _, err := mail.ParseAddressList(config.emailTo); err != nil {
+			return errors.New("Email to address is invalid. Use comma separated email addresses.")
+		}
+		if (config.emailUsername == "") != (config.emailPassword == "") {
+			return errors.New("Email username and password must both be set, or both be empty.")
 		}
 	}
 
@@ -181,6 +221,7 @@ var prometheusConfig = PrometheusConfig{
 	dingTalkEnabled:           false,
 	feishuEnabled:             false,
 	weChatEnabled:             false,
+	emailEnabled:              false,
 }
 
 var loggingConfig = LoggingConfig{
@@ -321,14 +362,21 @@ func initFlexPackages() {
 	})
 }
 
-// restoreAdapterState repopulates the Packages form from the installed adapter.
-// OM-Kits has no packages-env ConfigMap, so without this a re-run with
-// Prometheus selected would silently disable alerting and uninstall the adapter.
+// restoreAdapterState repopulates the Packages form from the installed adapter
+// and the email password Secret. OM-Kits has no packages-env ConfigMap, so
+// without this a re-run with Prometheus selected would silently disable
+// alerting and uninstall the adapter.
 func restoreAdapterState() {
 	output, err := execCommand(
 		`kubectl -n monitoring get secret alertmanager-webhook-adapter -o go-template='{{range $k, $v := .data}}{{$k}}={{$v | base64decode}}{{"\n"}}{{end}}' 2>/dev/null`, 0)
 	if err == nil {
 		applyRestoredAdapterCredentials(parseAdapterCredentials(output))
+	}
+
+	emailPassword, err := execCommand(
+		`kubectl -n monitoring get secret alertmanager-email-password -o go-template='{{index .data "authPassword" | base64decode}}' 2>/dev/null`, 0)
+	if err == nil {
+		applyRestoredEmailPassword(string(emailPassword))
 	}
 
 	output, err = execCommand(
@@ -365,6 +413,12 @@ func applyRestoredAdapterCredentials(creds map[string]string) {
 	prometheusConfig.dingTalkEnabled = creds["DINGTALK_TOKEN"] != "" && creds["DINGTALK_SECRET"] != ""
 	prometheusConfig.feishuEnabled = creds["FEISHU_TOKEN"] != "" && creds["FEISHU_SECRET"] != ""
 	prometheusConfig.weChatEnabled = creds["WEIXIN_TOKEN"] != ""
+}
+
+// applyRestoredEmailPassword always fills the SMTP password from the cluster
+// Secret; the password is never stored in the state ConfigMap.
+func applyRestoredEmailPassword(password string) {
+	prometheusConfig.emailPassword = password
 }
 
 // applyRestoredAdapterArgs applies adapter settings unless the user's saved
@@ -504,6 +558,32 @@ func selectPackage(index int, mainText string) {
 				formPackage.AddInputField("  WeChat bot key: ", prometheusConfig.weChatToken, 0, nil,
 					func(text string) {
 						prometheusConfig.weChatToken = text
+					})
+			}
+			formPackage.AddCheckbox("Enable email notifications: ", prometheusConfig.emailEnabled, func(checked bool) {
+				prometheusConfig.emailEnabled = checked
+				selectPackage(index, mainText)
+			})
+			if prometheusConfig.emailEnabled {
+				formPackage.AddInputField("  SMTP host:port: ", prometheusConfig.emailSmarthost, 0, nil,
+					func(text string) {
+						prometheusConfig.emailSmarthost = text
+					})
+				formPackage.AddInputField("  Email from: ", prometheusConfig.emailFrom, 0, nil,
+					func(text string) {
+						prometheusConfig.emailFrom = text
+					})
+				formPackage.AddInputField("  Email to: ", prometheusConfig.emailTo, 0, nil,
+					func(text string) {
+						prometheusConfig.emailTo = text
+					})
+				formPackage.AddInputField("  SMTP username (optional): ", prometheusConfig.emailUsername, 0, nil,
+					func(text string) {
+						prometheusConfig.emailUsername = text
+					})
+				formPackage.AddPasswordField("  SMTP password (optional): ", prometheusConfig.emailPassword, 0, '*',
+					func(text string) {
+						prometheusConfig.emailPassword = text
 					})
 			}
 		}

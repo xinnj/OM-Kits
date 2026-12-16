@@ -5,6 +5,12 @@
 {{- $dingtalkEnabled := eq (toString (default false $dingtalk.enabled)) "true" }}
 {{- $feishuEnabled := eq (toString (default false $feishu.enabled)) "true" }}
 {{- $wechatEnabled := eq (toString (default false $wechat.enabled)) "true" }}
+{{- $email := .Values.alertmanagerEmail | default (dict) }}
+{{- $emailEnabled := eq (toString (default false $email.enabled)) "true" }}
+{{- $emailSmarthost := toString ($email.smarthost | default "") }}
+{{- $emailFrom := toString ($email.from | default "") }}
+{{- $emailTo := toString ($email.to | default "") }}
+{{- $emailUsername := toString ($email.username | default "") }}
 {{- $lang := toString ($adapter.lang | default "zh") }}
 {{- /* Chinese email templates. Alertmanager renders these itself; en keeps the
        built-in English templates by leaving subject/html unset. */}}
@@ -95,19 +101,22 @@ spec:
         - 'namespace'
   receivers:
     - name: 'null'
+    {{- if $emailEnabled }}
     {{- range $emailReceiver := list "email" "email-errorlog" }}
     - name: '{{ $emailReceiver }}'
       emailConfigs:
         - sendResolved: {{ if eq $emailReceiver "email" }}true{{ else }}false{{ end }}
           tlsConfig:
             insecureSkipVerify: true
-          smarthost: 'localhost:25'
-          authUsername: 'alertmanager'
+          smarthost: {{ $emailSmarthost | quote }}
+          from: {{ $emailFrom | quote }}
+          to: {{ $emailTo | quote }}
+          {{- if $emailUsername }}
+          authUsername: {{ $emailUsername | quote }}
           authPassword:
-            name: 'email-password'
+            name: 'alertmanager-email-password'
             key: 'authPassword'
-          from: 'alertmanager@example.org'
-          to: 'xxx@example.org'
+          {{- end }}
           {{- if eq $lang "zh" }}
           headers:
             # The CRD models headers as a list of {key, value}; a map fails
@@ -119,6 +128,7 @@ spec:
           html: |
 {{ $emailHTMLZH | indent 12 }}
           {{- end }}
+    {{- end }}
     {{- end }}
     {{- if $dingtalkEnabled }}
     - name: 'dingtalk'
@@ -226,6 +236,7 @@ spec:
         groupWait: 10s
         repeatInterval: 1h
       {{- end }}
+      {{- if $emailEnabled }}
       - receiver: 'email-errorlog'
         matchers:
           - name: 'alertname'
@@ -235,6 +246,7 @@ spec:
         groupBy: [ 'alertname', 'namespace', 'app' ]
         groupWait: 10s
         repeatInterval: 1h
+      {{- end }}
       - receiver: 'null'
         matchers:
           - name: 'alertname'
@@ -271,20 +283,11 @@ spec:
         groupWait: 10s
         repeatInterval: 1h
       {{- end }}
+      {{- if $emailEnabled }}
       - receiver: 'email'
         matchers:
           - name: 'severity'
             matchType: '=~'
-            value: 'warning|info'
+            value: 'critical|warning|info'
         continue: true
-
----
-apiVersion: v1
-kind: Secret
-type: Opaque
-metadata:
-  name: email-password
-  namespace: {{ template "kube-prometheus-stack.namespace" . }}
-data:
-  # echo <password> | base64 -
-  authPassword: cGFzc3dvcmQK
+      {{- end }}

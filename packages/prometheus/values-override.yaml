@@ -410,6 +410,16 @@ webhookAdapter:
   wechat:
     enabled: ${IDO_WECHAT_ENABLED}
 
+## Alertmanager email notification settings, consumed by the AlertmanagerConfig
+## CR template. The SMTP password is not stored here: install.sh creates the
+## Secret alertmanager-email-password from IDO_EMAIL_PASSWORD.
+alertmanagerEmail:
+  enabled: ${IDO_EMAIL_ENABLED}
+  smarthost: "${IDO_EMAIL_SMARTHOST}"
+  from: "${IDO_EMAIL_FROM}"
+  to: "${IDO_EMAIL_TO}"
+  username: "${IDO_EMAIL_USERNAME}"
+
 ## Configuration for alertmanager
 ## ref: https://prometheus.io/docs/alerting/alertmanager/
 ##

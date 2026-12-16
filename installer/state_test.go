@@ -46,6 +46,12 @@ func resetStateGlobals() {
 		feishuSecret:              "sentinel-feishu-secret",
 		weChatEnabled:             true,
 		weChatToken:               "sentinel-wechat-token",
+		emailEnabled:              true,
+		emailSmarthost:            "smtp.sentinel.example.com:587",
+		emailFrom:                 "sentinel-from@example.com",
+		emailTo:                   "sentinel-to@example.com",
+		emailUsername:             "sentinel-user",
+		emailPassword:             "sentinel-email-password",
 	}
 	installLogging = true
 	loggingConfig = LoggingConfig{
@@ -199,6 +205,7 @@ func TestStateConfigMapManifestExcludesCredentials(t *testing.T) {
 		"sentinel-feishu-token",
 		"sentinel-feishu-secret",
 		"sentinel-wechat-token",
+		"sentinel-email-password",
 	} {
 		if strings.Contains(string(manifest), credential) {
 			t.Errorf("manifest contains credential %q", credential)
@@ -218,7 +225,7 @@ func TestStateConfigMapManifestExcludesCredentials(t *testing.T) {
 	collectJSONKeys(embedded, &keys)
 	for _, key := range keys {
 		lower := strings.ToLower(key)
-		if strings.Contains(lower, "token") || strings.Contains(lower, "secret") {
+		if strings.Contains(lower, "token") || strings.Contains(lower, "secret") || strings.Contains(lower, "password") {
 			t.Errorf("embedded state contains credential-like key %q", key)
 		}
 	}
@@ -228,7 +235,7 @@ func TestPrometheusStateHasNoCredentialFields(t *testing.T) {
 	typ := reflect.TypeOf(prometheusState{})
 	for i := 0; i < typ.NumField(); i++ {
 		name := strings.ToLower(typ.Field(i).Name)
-		if strings.Contains(name, "token") || strings.Contains(name, "secret") {
+		if strings.Contains(name, "token") || strings.Contains(name, "secret") || strings.Contains(name, "password") {
 			t.Errorf("prometheusState has credential field %q", typ.Field(i).Name)
 		}
 	}
@@ -285,6 +292,7 @@ func TestApplyStateJSONRestoresPackages(t *testing.T) {
 		feishuToken:    "from-secret",
 		feishuSecret:   "from-secret",
 		weChatToken:    "from-secret",
+		emailPassword:  "from-secret",
 	}
 	installLogging = false
 	loggingConfig = LoggingConfig{}
@@ -330,6 +338,12 @@ func TestApplyStateJSONRestoresPackages(t *testing.T) {
 		feishuSecret:              "from-secret",
 		weChatEnabled:             true,
 		weChatToken:               "from-secret",
+		emailEnabled:              true,
+		emailSmarthost:            "smtp.sentinel.example.com:587",
+		emailFrom:                 "sentinel-from@example.com",
+		emailTo:                   "sentinel-to@example.com",
+		emailUsername:             "sentinel-user",
+		emailPassword:             "from-secret",
 	}) {
 		t.Fatalf("prometheus config was not restored without touching credentials: %+v", prometheusConfig)
 	}
@@ -520,7 +534,7 @@ func TestApplyStateJSONIgnoresLegacyCredentialFields(t *testing.T) {
 	payload := []byte(`{"packages":{"prometheus":{` +
 		`"dingTalkToken":"legacy","dingTalkSecret":"legacy",` +
 		`"feishuToken":"legacy","feishuSecret":"legacy",` +
-		`"weChatToken":"legacy"}}}`)
+		`"weChatToken":"legacy","emailPassword":"legacy"}}}`)
 
 	if err := applyStateJSON(payload); err != nil {
 		t.Fatalf("applyStateJSON() returned error: %v", err)
@@ -530,7 +544,8 @@ func TestApplyStateJSONIgnoresLegacyCredentialFields(t *testing.T) {
 		prometheusConfig.dingTalkSecret != "sentinel-dingtalk-secret" ||
 		prometheusConfig.feishuToken != "sentinel-feishu-token" ||
 		prometheusConfig.feishuSecret != "sentinel-feishu-secret" ||
-		prometheusConfig.weChatToken != "sentinel-wechat-token" {
+		prometheusConfig.weChatToken != "sentinel-wechat-token" ||
+		prometheusConfig.emailPassword != "sentinel-email-password" {
 		t.Errorf("legacy payload changed credentials: %+v", prometheusConfig)
 	}
 }

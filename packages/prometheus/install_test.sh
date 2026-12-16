@@ -19,6 +19,12 @@ printf 'test: ${IDO_TEST_VALUE}\n' > "$work/packages/prometheus/values-override.
 
 cat > "$work/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
+if [ -n "${FAKE_KUBECTL_LOG:-}" ]; then
+  printf '%s\n' "$*" >> "$FAKE_KUBECTL_LOG"
+fi
+if [[ " $* " == *" -f - "* ]]; then
+  cat >/dev/null
+fi
 exit 0
 EOF
 
@@ -50,16 +56,20 @@ failures=0
 run_install() {
   local help_file=$1
   local log_file=$2
+  shift 2
   : > "$log_file"
-  PATH="$work/bin:$PATH" \
+  env PATH="$work/bin:$PATH" \
     FAKE_HELM_HELP="$help_file" \
     FAKE_HELM_LOG="$log_file" \
+    FAKE_KUBECTL_LOG="$log_file.kubectl" \
     IDO_DINGTALK_ENABLED=false \
     IDO_FEISHU_ENABLED=false \
     IDO_WECHAT_ENABLED=false \
+    IDO_EMAIL_ENABLED=false \
     IDO_ALERTING_LANG=en \
     IDO_GHCR_CONTAINER_MIRROR=ghcr.io \
     IDO_TEST_VALUE=value \
+    "$@" \
     bash "$work/packages/prometheus/install.sh" >/dev/null 2>&1
 }
 
@@ -87,7 +97,37 @@ else
   failures=$((failures + 1))
 fi
 
+# Email enabled with SMTP auth: create the email password Secret and remove
+# the legacy hard-coded Secret.
+if run_install "$work/help-helm4.txt" "$work/email.log" \
+    IDO_EMAIL_ENABLED=true \
+    IDO_EMAIL_USERNAME=user \
+    IDO_EMAIL_PASSWORD=s3cret; then
+  if ! grep -q "create secret generic alertmanager-email-password -n monitoring --from-literal=authPassword=s3cret" "$work/email.log.kubectl"; then
+    echo "FAIL: email password Secret was not created"
+    failures=$((failures + 1))
+  fi
+  if ! grep -q "delete secret email-password --ignore-not-found" "$work/email.log.kubectl"; then
+    echo "FAIL: legacy email-password Secret was not cleaned up"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: install.sh failed with email enabled"
+  failures=$((failures + 1))
+fi
+
+# Email disabled: delete any existing email password Secret.
+if run_install "$work/help-helm4.txt" "$work/email-off.log"; then
+  if ! grep -q "delete secret alertmanager-email-password --ignore-not-found" "$work/email-off.log.kubectl"; then
+    echo "FAIL: email password Secret was not deleted when email is disabled"
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: install.sh failed with email disabled"
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: Helm 3/4 server-side apply flags"
+echo "PASS: Helm 3/4 server-side apply flags and email Secret handling"
