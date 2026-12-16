@@ -268,7 +268,7 @@ func buildTasks() (tasks []task, envs []string) {
 		envs = append(envs, "IDO_VLS_RETENTION_MAX_DISK_USAGE_PERCENT="+strconv.Itoa(loggingConfig.retentionMaxDiskUsagePercent))
 		envs = append(envs, "IDO_VLS_NODE_SELECTOR="+nodeSelector)
 		envs = append(envs, "IDO_VLS_TOLERATIONS="+tolerations)
-		envs = append(envs, "IDO_FLUENT_ALERT_LOG_LEVEL="+alertLogLevel)
+		envs = append(envs, "IDO_LOGGING_ALERT_LOG_LEVEL="+alertLogLevel)
 		envs = append(envs, "IDO_LOGGING_MONITORING="+strconv.FormatBool(loggingConfig.enableMonitoring))
 	}
 

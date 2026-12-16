@@ -1,0 +1,73 @@
+{{- $app := .Values.server }}
+{{- $service := $app.service }}
+{{- $ctx := dict "helm" . "appKey" "server" "kindOverride" "vmalert" }}
+{{- $fullname := include "vm.plain.fullname" $ctx }}
+{{- $ns := include "vm.namespace" $ctx }}
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: {{ $ns }}
+  {{- with $service.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  {{- $_ := set $ctx "extraLabels" $app.service.labels }}
+  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  {{- $_ := unset $ctx "extraLabels" }}
+  name: {{ $fullname }}
+spec:
+  {{- with $service.trafficDistribution }}
+  trafficDistribution: {{ . }}
+  {{- end }}
+  {{- $clusterIP := $service.clusterIP }}
+  {{- if kindIs "invalid" $clusterIP }}
+    {{- $clusterIP = ternary "" "None" (eq (include "vm.useLegacyNaming" $ctx) "false") }}
+  {{- end }}
+  {{- with $clusterIP }}
+  clusterIP: {{ . }}
+  {{- end }}
+  {{- with $service.externalIPs }}
+  externalIPs: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $service.loadBalancerIP }}
+  loadBalancerIP: {{ . }}
+  {{- end }}
+  {{- with $service.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  type: {{ $service.type }}
+  {{- with $service.healthCheckNodePort }}
+  healthCheckNodePort: {{ . }}
+  {{- end }}
+  {{- with $service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
+  {{- with $service.ipFamilyPolicy }}
+  ipFamilyPolicy: {{ . }}
+  {{- end }}
+  {{- with $service.ipFamilies }}
+  ipFamilies: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  ports:
+    {{- $overrides := $service.portOverrides | default dict }}
+    {{- $httpAddr := ($app.extraArgs | default dict).httpListenAddr -}}
+    {{- range ternary (fromYamlArray (include "vmalert.http" $ctx)) (list (dict "name" "http" "value" $httpAddr "primary" true)) (empty $httpAddr) }}
+    {{- $override := dig .name dict $overrides }}
+    - name: {{ .name }}
+      {{- $port := include "vm.port.from.flag" (dict "flag" .value "default" "8880") }}
+      {{- $defaultPort := ternary ($service.servicePort | default $port) $port (and (.primary | default false) (not (empty $service.servicePort))) }}
+      port: {{ $override.port | default $defaultPort }}
+      {{- $defaultTargetPort := ternary $service.targetPort .name (and (.primary | default false) (not (empty $service.targetPort))) }}
+      targetPort: {{ $override.targetPort | default $defaultTargetPort }}
+      protocol: {{ $override.protocol | default "TCP" }}
+      {{- $defaultNodePort := "" }}
+      {{- if and .primary $service.nodePort }}
+      {{- $defaultNodePort = $service.nodePort }}
+      {{- end }}
+      {{- with ($override.nodePort | default $defaultNodePort) }}
+      nodePort: {{ . }}
+      {{- end }}
+      {{- with $override.appProtocol }}
+      appProtocol: {{ . }}
+      {{- end }}
+    {{- end }}
+  selector: {{ include "vm.selectorLabels" $ctx | nindent 4 }}

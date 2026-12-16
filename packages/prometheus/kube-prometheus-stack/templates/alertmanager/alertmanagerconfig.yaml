@@ -5,7 +5,6 @@
 {{- $dingtalkEnabled := eq (toString (default false $dingtalk.enabled)) "true" }}
 {{- $feishuEnabled := eq (toString (default false $feishu.enabled)) "true" }}
 {{- $wechatEnabled := eq (toString (default false $wechat.enabled)) "true" }}
-{{- $anyChannelEnabled := or $dingtalkEnabled $feishuEnabled $wechatEnabled }}
 {{- $lang := toString ($adapter.lang | default "zh") }}
 {{- /* Chinese email templates. Alertmanager renders these itself; en keeps the
        built-in English templates by leaving subject/html unset. */}}
@@ -96,9 +95,10 @@ spec:
         - 'namespace'
   receivers:
     - name: 'null'
-    - name: 'email'
+    {{- range $emailReceiver := list "email" "email-errorlog" }}
+    - name: '{{ $emailReceiver }}'
       emailConfigs:
-        - sendResolved: true
+        - sendResolved: {{ if eq $emailReceiver "email" }}true{{ else }}false{{ end }}
           tlsConfig:
             insecureSkipVerify: true
           smarthost: 'localhost:25'
@@ -119,18 +119,17 @@ spec:
           html: |
 {{ $emailHTMLZH | indent 12 }}
           {{- end }}
+    {{- end }}
     {{- if $dingtalkEnabled }}
     - name: 'dingtalk'
       webhookConfigs:
         - sendResolved: true
           url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=dingtalk&msg_type=markdown'
           maxAlerts: 0
-    {{- end }}
-    {{- if $anyChannelEnabled }}
-    - name: 'log'
+    - name: 'dingtalk-errorlog'
       webhookConfigs:
         - sendResolved: false
-          url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type={{ if $dingtalkEnabled }}dingtalk{{ else if $feishuEnabled }}feishu{{ else }}weixin{{ end }}&msg_type=markdown'
+          url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=dingtalk&msg_type=markdown'
           maxAlerts: 0
     {{- end }}
     {{- if $feishuEnabled }}
@@ -139,11 +138,21 @@ spec:
         - sendResolved: true
           url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=feishu&msg_type=markdown'
           maxAlerts: 0
+    - name: 'feishu-errorlog'
+      webhookConfigs:
+        - sendResolved: false
+          url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=feishu&msg_type=markdown'
+          maxAlerts: 0
     {{- end }}
     {{- if $wechatEnabled }}
     - name: 'wechat'
       webhookConfigs:
         - sendResolved: true
+          url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=weixin&msg_type=markdown'
+          maxAlerts: 0
+    - name: 'wechat-errorlog'
+      webhookConfigs:
+        - sendResolved: false
           url: 'http://alertmanager-webhook-adapter.monitoring.svc:80/webhook/send?channel_type=weixin&msg_type=markdown'
           maxAlerts: 0
     {{- end }}
@@ -182,16 +191,56 @@ spec:
           - name: 'alertname'
             matchType: '=~'
             value: 'InfoInhibitor|Watchdog'
-      {{- if $anyChannelEnabled }}
-      - receiver: 'log'
+      # ErrorLog alerts are grouped per namespace/app so each failing app
+      # gets its own notification and full log list.
+      {{- if $dingtalkEnabled }}
+      - receiver: 'dingtalk-errorlog'
         matchers:
           - name: 'alertname'
-            matchType: '=~'
+            matchType: '='
+            value: 'ErrorLog'
+        continue: true
+        groupBy: [ 'alertname', 'namespace', 'app' ]
+        groupWait: 10s
+        repeatInterval: 1h
+      {{- end }}
+      {{- if $feishuEnabled }}
+      - receiver: 'feishu-errorlog'
+        matchers:
+          - name: 'alertname'
+            matchType: '='
+            value: 'ErrorLog'
+        continue: true
+        groupBy: [ 'alertname', 'namespace', 'app' ]
+        groupWait: 10s
+        repeatInterval: 1h
+      {{- end }}
+      {{- if $wechatEnabled }}
+      - receiver: 'wechat-errorlog'
+        matchers:
+          - name: 'alertname'
+            matchType: '='
+            value: 'ErrorLog'
+        continue: true
+        groupBy: [ 'alertname', 'namespace', 'app' ]
+        groupWait: 10s
+        repeatInterval: 1h
+      {{- end }}
+      - receiver: 'email-errorlog'
+        matchers:
+          - name: 'alertname'
+            matchType: '='
+            value: 'ErrorLog'
+        continue: true
+        groupBy: [ 'alertname', 'namespace', 'app' ]
+        groupWait: 10s
+        repeatInterval: 1h
+      - receiver: 'null'
+        matchers:
+          - name: 'alertname'
+            matchType: '='
             value: 'ErrorLog'
         continue: false
-        groupBy: [ 'alertname', 'namespace', 'pod', 'time' ]
-        groupWait: 10s
-      {{- end }}
       {{- if $dingtalkEnabled }}
       - receiver: 'dingtalk'
         matchers:

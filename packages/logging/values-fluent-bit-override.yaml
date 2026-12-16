@@ -469,10 +469,6 @@ config:
         Match *
         script /fluent-bit/scripts/functions.lua
         call set_fields
-    [FILTER]
-        Name rewrite_tag
-        Match kube.*
-        Rule $level ^${IDO_FLUENT_ALERT_LOG_LEVEL}$ error true
 
   ## https://docs.fluentbit.io/manual/pipeline/outputs
   outputs: |
@@ -500,13 +496,6 @@ config:
         Retry_Limit False
         storage.total_limit_size 1G
         Alias vlogs
-    [OUTPUT]
-        Name http
-        Match error
-        Host fluent-bit-to-alertmanager
-        Port 80
-        Format json
-        json_date_key false
 
   ## https://docs.fluentbit.io/manual/administration/configuring-fluent-bit/classic-mode/upstream-servers
   ## This configuration is deprecated, please use `extraFiles` instead.
