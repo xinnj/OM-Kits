@@ -1739,19 +1739,6 @@ grafana:
   ## Configure additional grafana datasources (passed through tpl)
   ## ref: https://grafana.com/docs/grafana/latest/administration/provisioning/#datasources
   additionalDataSources:
-    - name: Elasticsearch
-      orgId: 1
-      type: elasticsearch
-      access: proxy
-      url: "http://elasticsearch.logging:9200"
-      basicAuth: false
-      isDefault: false
-      jsonData:
-        index: "logstash-*"
-        logLevelField: level
-        logMessageField: log
-        timeField: "@timestamp"
-      readOnly: false
     - name: VictoriaLogs
       orgId: 1
       type: victoriametrics-logs-datasource

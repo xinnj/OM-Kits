@@ -175,7 +175,7 @@ prometheusRule:
     release: prometheus
   rules:
   - alert: NoOutputBytesProcessed
-    expr: rate(fluentbit_output_proc_bytes_total{name=~'es.*'}[5m]) == 0
+    expr: rate(fluentbit_output_proc_bytes_total{name=~'vlogs.*'}[5m]) == 0
     annotations:
       description: |
         Fluent Bit instance on node {{ $labels.nodename }}'s output plugin {{ $labels.name }} has not processed any bytes for at least 15 minutes.
@@ -422,8 +422,8 @@ config:
         HTTP_Listen 0.0.0.0
         HTTP_Port {{ .Values.metricsPort }}
         Health_Check On
-        # Filesystem buffering: chunks stay on the hostPath volume so an
-        # Elasticsearch outage or Fluent Bit restart does not lose data.
+        # Filesystem buffering: chunks stay on the hostPath volume so a
+        # VictoriaLogs outage or Fluent Bit restart does not lose data.
         storage.path /var/lib/fluent-bit/buffer
         storage.max_chunks_up 64
 
@@ -478,15 +478,6 @@ config:
     #        Format json_lines
     #        json_date_format iso8601
     [OUTPUT]
-        Name es
-        Match kube.*
-        Host elasticsearch
-        Logstash_Format On
-        Retry_Limit False
-        Suppress_Type_Name On
-        # Per-output disk cap; oldest chunks are discarded once full.
-        storage.total_limit_size 1G
-    [OUTPUT]
         Name http
         Match kube.*
         Host vlsingle-victoria-logs
@@ -494,6 +485,7 @@ config:
         URI /insert/jsonline?_msg_field=log&_time_field=date&_stream_fields=namespace,app,kubernetes.pod_name,kubernetes.container_name
         Format json_lines
         Retry_Limit False
+        # Per-output disk cap; oldest chunks are discarded once full.
         storage.total_limit_size 1G
         Alias vlogs
 
